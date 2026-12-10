@@ -33,6 +33,7 @@ Home and Dashboard views, task board, agenda, month calendar, weekly review, ful
 | Path | What |
 |---|---|
 | `Productivity-Hub.html` | The built template. Start from a copy of this file. |
+| `index.html` | Redirects the GitHub Pages demo URL to the template. |
 | `source/` | The wiki as a TiddlyWiki folder (`tiddlers/*.tid`, `*.js`). Edit here. |
 | `tests/` | Unit tests for the Markdown converter and the rename relinker. |
 | `SETUP-GUIDE.md` | Local vs server, new vs existing data. |
