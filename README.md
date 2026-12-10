@@ -2,6 +2,19 @@
 
 A single-file TiddlyWiki template for projects, tasks, due dates and notes.
 
+**[Try the live demo](https://adambeltz2.github.io/tiddlywiki-productivity-hub/Productivity-Hub.html)**
+
+## Try it online (demo)
+
+The link above opens the template in your browser. Nothing to install and no account needed.
+
+1. Open the link. You land on **Home**.
+2. Click **Load a sample project** to fill it with example tasks and notes, or click **＋ New project** to start your own.
+3. Look around: **Task Board** (drag cards between columns), **Agenda**, **Calendar**, **Notes**, **Review** and **Search**.
+4. Try **Import and Export** to download everything as Markdown or load Markdown files back in.
+
+**Important:** the demo is a static page. It does not save anything. Your changes live only in your browser tab and are lost when you refresh or close it, and nobody else can see them. Do not put real data in the demo. To keep your work, use the steps below.
+
 ## Use this template
 
 1. Click **Use this template → Create a new repository** (top right of this page). Choose **Private** so your real projects and notes stay out of public view.
