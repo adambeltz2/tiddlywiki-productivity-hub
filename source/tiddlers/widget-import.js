@@ -23,16 +23,24 @@ W.prototype.render=function(parent,next){
 		if(!left) return;
 		files.forEach(function(f,i){
 			var r=new FileReader();
-			r.onload=function(){ out[i]={name:f.name,text:String(r.result)}; if(--left===0) require("$:/prod/io.js").importFiles(out); };
-			r.onerror=function(){ out[i]={name:f.name,text:""}; if(--left===0) require("$:/prod/io.js").importFiles(out); };
+			r.onload=function(){ out[i]={name:f.name,path:f.webkitRelativePath||f.name,text:String(r.result)}; if(--left===0) require("$:/prod/io.js").importFiles(out); };
+			r.onerror=function(){ out[i]={name:f.name,path:f.webkitRelativePath||f.name,text:""}; if(--left===0) require("$:/prod/io.js").importFiles(out); };
 			r.readAsText(f);
 		});
 	}
 	input.addEventListener("change",function(){ handle(input.files); input.value=""; });
+	var dirBtn=this.document.createElement("label"), dir=this.document.createElement("input");
+	dirBtn.className="prod-btn"; dirBtn.textContent="Choose a vault folder (Obsidian, tendfile…)";
+	dir.type="file"; dir.setAttribute("webkitdirectory",""); dir.style.display="none"; dirBtn.appendChild(dir);
+	dir.addEventListener("change",function(){
+		var md=Array.prototype.filter.call(dir.files,function(f){ return /\.(md|markdown)$/i.test(f.name) && !/(^|\/)\.[^/]/.test(f.webkitRelativePath||""); });
+		handle(md); dir.value="";
+	});
 	box.addEventListener("dragover",function(e){ e.preventDefault(); box.classList.add("is-over"); });
 	box.addEventListener("dragleave",function(){ box.classList.remove("is-over"); });
 	box.addEventListener("drop",function(e){ e.preventDefault(); box.classList.remove("is-over"); if(e.dataTransfer) handle(e.dataTransfer.files); });
-	parent.insertBefore(box,next); this.domNodes.push(box);
+	var wrap=this.document.createElement("div"); wrap.appendChild(box); wrap.appendChild(dirBtn);
+	parent.insertBefore(wrap,next); this.domNodes.push(wrap);
 };
 W.prototype.refresh=function(){ return false; };
 exports["prod-import"]=W;

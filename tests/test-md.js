@@ -51,4 +51,26 @@ t("list interrupts paragraph",()=>assert(/Intro line\n\n\* a\n\* b\n\nafter list
 t("fence interrupts paragraph",()=>assert(/# x\n\n```bash\ncmd\n```\n\ntext after/.test(blk)));
 t("heading and table spacing",()=>assert(/! Head\npara\n\n\|!h\|h\n\|c\|\n\nend/.test(blk)));
 t("indented continuation trimmed",()=>assert.strictEqual(md.mdToWiki("1. one\n\n   continued text"),"# one\n\ncontinued text"));
+
+/* ---- tendfile compatibility ---- */
+const tp=md.parseTaskText("(A) Send logo files @dana due:2026-11-23 #launch +site start:2026-11-20");
+t("tendfile inline task",()=>assert.deepStrictEqual([tp.title,tp.due,tp.start,tp.priority,tp.tags,tp.people,tp.project],["Send logo files","2026-11-23","2026-11-20","1",["launch"],["dana"],"site"]));
+const ot=md.parseTaskText("Pay rent ⏫ 📅 2026-12-01 [start:: 2026-11-25]");
+t("obsidian/dataview task",()=>assert.deepStrictEqual([ot.title,ot.due,ot.start,ot.priority],["Pay rent","2026-12-01","2026-11-25","1"]));
+t("dataview due",()=>assert.strictEqual(md.parseTaskText("x [due:: 2026-01-02]").due,"2026-01-02"));
+const tf=md.parseDoc("---\ntitle: K\ntype: meeting\nproject: [site, kitchen]\npriority: B\nattendees: [dana, sam]\n---\nx","k.md");
+t("project list takes first",()=>assert.strictEqual(tf.fields.project,"site"));
+t("letter priority",()=>assert.strictEqual(tf.fields.priority,"2"));
+t("attendees to people",()=>assert.strictEqual(tf.fields.people,"dana, sam"));
+t("meeting type is a note",()=>assert.strictEqual(md.parseDoc("---\ntype: meeting\ndate: 2026-11-17\n---\nx","m.md").kind,"note"));
+t("empty project ignored",()=>assert.strictEqual(md.parseDoc("---\ntitle: A\nproject:\ntags: []\n---\nx","a.md").fields.project,undefined));
+const pj=md.parseDoc("---\ntype: project\nactive: false\n---\nx","projects/tax/index.md");
+t("index.md title is folder",()=>assert.strictEqual(pj.title,"tax"));
+t("active:false archives",()=>assert.strictEqual(pj.fields.status,"archived"));
+t("links resolve to titles",()=>assert.strictEqual(md.resolveLinks("[[a-b]] [[x|a-b]] [[people/a-b]] [[Other]] `[[a-b]]`",x=>x.replace(/^.*\//,"")==="a-b"?"A B":null),"[[A B]] [[x|A B]] [[A B]] [[Other]] `[[a-b]]`"));
+const out=md.renderDoc({title:"T",kind:"task",tags:[],fields:{priority:"1",people:"dana, sam",status:"todo"},body:"b"});
+t("export priority is a letter",()=>assert(/priority: A\n/.test(out)&&/people: \[dana, sam\]/.test(out)));
+t("export project has active",()=>assert(/active: true/.test(md.renderDoc({title:"P",kind:"project",tags:[],fields:{status:"active"},body:""}))));
+const zip=require("../source/tiddlers/zip.js"), zb=zip.zip([{path:"a/é.md",text:"hi 📅"}]);
+t("zip signature",()=>assert(zb[0]===0x50&&zb[1]===0x4b&&zb.length>40));
 console.log(n,"passed");

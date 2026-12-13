@@ -29,6 +29,14 @@ New to local vs server, or moving existing data? Read [SETUP-GUIDE.md](SETUP-GUI
 ## What it does
 Home and Dashboard views, task board, agenda, month calendar, weekly review, full search with saved searches, and Markdown import/export. Notes and tasks are tagged to their project automatically, and renaming a note or project updates links to it. Everything is custom code in this repo; no TiddlyWiki plugins are used.
 
+## Works with tendfile and Obsidian vaults
+
+Markdown import and export is compatible with [tendfile](https://github.com/adambeltz2/tendfile) and Obsidian-style vaults.
+
+- **Export:** **Import and Export → Download vault (.zip)** unzips into one file per item (`projects/<project>/index.md`, `…/tasks/<task>.md`, notes beside them) with tendfile front matter (`type`, `project`, `status`, `priority: A/B/C`, `due`, `start`, `people`, `tags`, `active`). Open the unzipped folder in tendfile or Obsidian.
+- **Import:** pick **Choose a vault folder** or select several `.md` files. Task notes, notes, and `index.md` project files are read, `[[links]]` are matched to titles, and `project:` names are matched to projects. Tick the checklist option to turn `- [ ]` lines into tasks, reading `due:`, `start:`, `@person`, `#tag`, `+Project`, `(A)`, Obsidian Tasks emoji and Dataview `[due:: …]`.
+- **Not carried over:** images and attachments, a second project when `project:` lists several (first is kept), and `aliases`.
+
 ## Repo layout
 | Path | What |
 |---|---|

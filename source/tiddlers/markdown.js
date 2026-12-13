@@ -181,12 +181,15 @@ function renderFrontMatter(meta,order){
 }
 
 /* ---------- documents ---------- */
-var FM_ORDER=["title","type","project","status","priority","due","repeat","focus","pinned","completed","color","created","tags"];
+var FM_ORDER=["title","type","active","project","status","priority","due","start","repeat","focus","pinned","completed","color","created","people","tags"];
 var ISO=/^\d{4}-\d{2}-\d{2}$/;
 
 function renderDoc(d){
 	var meta={title:d.title,type:d.kind,tags:d.tags||[]};
 	Object.keys(d.fields||{}).forEach(function(k){ meta[k]=d.fields[k]; });
+	if(meta.priority) meta.priority={"1":"A","2":"B","3":"C"}[meta.priority]||meta.priority;   /* tendfile uses letters */
+	if(meta.people) meta.people=String(meta.people).split(/\s*,\s*/).filter(Boolean);
+	if(d.kind==="project" && meta.status) meta.active=(meta.status==="archived"||meta.status==="done")?"false":"true";
 	var body=wikiToMd(d.body||"").replace(/^\n+|\s+$/g,"");
 	return renderFrontMatter(meta,FM_ORDER)+"\n\n# "+d.title+"\n"+(body?"\n"+body+"\n":"");
 }
@@ -196,18 +199,53 @@ function splitBundle(text){
 function bundle(docs){ return docs.join("\n"+NEXT+"\n\n"); }
 
 var CHECK=/^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
+var PRI_EMOJI={"🔺":"1","⏫":"1","🔼":"2","🔽":"3","⏬":"3"};
+var DATE=/(\d{4}-\d{2}-\d{2})/.source;
+function takeDate(t,res){
+	var found="";
+	res.forEach(function(re){ t=t.replace(re,function(x,d){ if(!found) found=d; return " "; }); });
+	return {text:t,date:found};
+}
+/* One checkbox line's text -> {title,due,start,priority,tags,people,project}. Reads tendfile
+   (due:/start:/@person/#tag/+Project/(A)), Obsidian Tasks (emoji) and Dataview ([due:: ..]) syntax. */
+function parseTaskText(t){
+	var out={title:"",due:"",start:"",priority:"",tags:[],people:[],project:""}, r;
+	r=takeDate(t,[new RegExp("📅\\s*"+DATE),new RegExp("\\[due::\\s*"+DATE+"\\s*\\]"),new RegExp("#?\\bdue:\\s*"+DATE,"i")]); t=r.text; out.due=r.date;
+	r=takeDate(t,[new RegExp("🛫\\s*"+DATE),new RegExp("\\[start::\\s*"+DATE+"\\s*\\]"),new RegExp("(?:^|\\s)(?:start|t):\\s*"+DATE,"i")]); t=r.text; out.start=r.date;
+	r=takeDate(t,[new RegExp("[➕✅]\\s*"+DATE),new RegExp("\\[(?:created|completion)::\\s*"+DATE+"\\s*\\]")]); t=r.text;
+	var lead=/^\s*\(([A-Z])\)\s+/.exec(t);
+	if(lead){ out.priority=lead[1]==="A"?"1":lead[1]==="B"?"2":"3"; t=t.slice(lead[0].length); }
+	t=t.replace(/[🔺⏫🔼🔽⏬]/g,function(e){ if(!out.priority) out.priority=PRI_EMOJI[e]; return " "; });
+	t=t.replace(/(^|\s)#([\p{L}\p{N}_\/-]+)/gu,function(m,sp,tag){ if(out.tags.indexOf(tag)<0) out.tags.push(tag); return sp; });
+	t=t.replace(/(^|\s)@([\p{L}\p{N}_-]+)/gu,function(m,sp,p){ if(out.people.indexOf(p)<0) out.people.push(p); return sp; });
+	t=t.replace(/(^|\s)\+([\p{L}\p{N}_-]+)/gu,function(m,sp,p){ if(!out.project) out.project=p; return sp; });
+	out.title=t.replace(/\s*\(\s*\)\s*/g," ").replace(/\s{2,}/g," ").trim();
+	return out;
+}
 function extractChecklist(md){
 	var tasks=[], keep=[], inCode=false;
 	norm(md).split("\n").forEach(function(l){
 		if(/^\s*```/.test(l)) inCode=!inCode;
 		var m=!inCode && CHECK.exec(l);
 		if(!m){ keep.push(l); return; }
-		var t=m[2], due="";
-		t=t.replace(/(?:📅|\bdue:?)\s*(\d{4}-\d{2}-\d{2})/i,function(x,d){ due=d; return ""; })
-		   .replace(/\s*\(\s*\)\s*/g," ").replace(/\s{2,}/g," ").trim();
-		if(t) tasks.push({title:t,done:m[1]!==" ",due:due});
+		var p=parseTaskText(m[2]);
+		if(p.title){ p.done=m[1]!==" "; tasks.push(p); }
 	});
 	return {tasks:tasks,body:keep.join("\n")};
+}
+
+/* Rewrite [[target]] / [[text|target]] using resolve(target)->title|null (code is left alone). */
+function resolveLinks(wiki,resolve){
+	return String(wiki).split(/(```[\s\S]*?```|`[^`\n]*`)/).map(function(part,i){
+		if(i%2) return part;
+		return part.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,function(m,a,b){
+			var target=b||a, text=b?a:null;
+			if(/^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) return m;
+			var hit=resolve(target.trim());
+			if(!hit || hit===target) return m;
+			return text!==null ? "[["+text+"|"+hit+"]]" : "[["+hit+"]]";
+		});
+	}).join("");
 }
 
 /* parse one markdown document -> normalized doc description (body already converted to wikitext) */
@@ -216,23 +254,33 @@ function parseDoc(text,filename,opts){
 	var fm=parseFrontMatter(text), meta=fm.meta, md=fm.body.replace(/^\n+/,""), title=meta.title;
 	var h1=/^#\s+(.+?)\s*#*\s*(?:\n|$)/.exec(md);
 	if(h1 && (!title || h1[1].trim()===title)){ title=title||h1[1].trim(); md=md.slice(h1[0].length).replace(/^\n+/,""); }
-	if(!title && filename) title=filename.replace(/^.*[\\\/]/,"").replace(/\.(md|markdown|txt)$/i,"");
+	if(!title && filename){
+		var parts=filename.split(/[\\\/]/), base=parts.pop().replace(/\.(md|markdown|txt)$/i,"");
+		title=(/^index$/i.test(base) && parts.length) ? parts.pop() : base;
+	}
 	var tasks=[];
 	if(opts.checklist){ var ex=extractChecklist(md); tasks=ex.tasks; md=ex.body; }
 	var kind=String(meta.type||"").toLowerCase();
 	if(kind!=="task" && kind!=="note" && kind!=="project"){
-		kind=(meta.due||meta.status||meta.priority||meta.repeat)?"task":"note";
+		var isProj=meta.active!==undefined || meta.sortorder!==undefined;
+		kind=isProj?"project":(meta.due||meta.status||meta.priority||meta.repeat)?"task":"note";
 	}
 	var tags=Array.isArray(meta.tags)?meta.tags:(meta.tags?String(meta.tags).split(/[,\s]+/):[]);
 	var fields={};
-	["project","status","priority","due","repeat","focus","pinned","completed","color","created"].forEach(function(k){
-		if(meta[k]!=null && meta[k]!=="") fields[k]=String(meta[k]);
+	["project","status","priority","due","repeat","focus","pinned","completed","color","created","start"].forEach(function(k){
+		var v=meta[k];
+		if(Array.isArray(v)) v=v[0];             /* several projects: keep the first (a task has one project here) */
+		if(v!=null && v!=="") fields[k]=String(v);
 	});
+	var ppl=[].concat(meta.people||[],meta.attendees||[]).map(function(x){ return String(x).replace(/^@/,""); }).filter(Boolean);
+	if(ppl.length) fields.people=ppl.join(", ");
+	if(fields.start && !ISO.test(fields.start)) delete fields.start;
+	if(kind==="project" && !fields.status && String(meta.active).toLowerCase()==="false") fields.status="archived";
 	if(fields.due && !ISO.test(fields.due)) delete fields.due;
 	if(fields.completed && !ISO.test(fields.completed)) delete fields.completed;
 	if(fields.created && !ISO.test(fields.created)) delete fields.created;
 	if(fields.priority && !/^[123]$/.test(fields.priority)){
-		var pm={high:"1",urgent:"1",medium:"2",normal:"2",low:"3"}[fields.priority.toLowerCase()];
+		var pm={a:"1",b:"2",c:"3",high:"1",urgent:"1",medium:"2",normal:"2",low:"3"}[fields.priority.toLowerCase()] || (/^[d-z]$/i.test(fields.priority)?"3":"");
 		if(pm) fields.priority=pm; else delete fields.priority;
 	}
 	if(fields.status){
@@ -246,7 +294,7 @@ function parseDoc(text,filename,opts){
 
 var api={
 	wikiToMd:wikiToMd, mdToWiki:mdToWiki, parseFrontMatter:parseFrontMatter, renderFrontMatter:renderFrontMatter,
-	renderDoc:renderDoc, parseDoc:parseDoc, splitBundle:splitBundle, bundle:bundle, extractChecklist:extractChecklist, NEXT:NEXT
+	renderDoc:renderDoc, parseDoc:parseDoc, parseTaskText:parseTaskText, resolveLinks:resolveLinks, splitBundle:splitBundle, bundle:bundle, extractChecklist:extractChecklist, NEXT:NEXT
 };
 if(typeof exports!=="undefined") for(var k in api) exports[k]=api[k];
 })();
