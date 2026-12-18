@@ -1,9 +1,152 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Productivity Hub</title>
-<meta http-equiv="refresh" content="0; url=Productivity-Hub.html">
-<link rel="canonical" href="Productivity-Hub.html">
-</head><body style="font-family:system-ui,sans-serif;padding:2rem">
-<p>Opening the Productivity Hub demo… <a href="Productivity-Hub.html">Click here if nothing happens.</a></p>
-</body></html>
+<meta name="description" content="A single-file TiddlyWiki for projects, tasks, due dates and notes, with Markdown import and export. Try it live.">
+<style>
+:root{--bg:#fafaf8;--fg:#1d1f23;--mut:#5b6068;--card:#fff;--bd:#e2e3e6;--acc:#4c6ef5;--accfg:#fff;--code:#f1f2f4}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e8e9eb;--mut:#a3a8b0;--card:#1e2125;--bd:#32363c;--acc:#7c93ff;--accfg:#11141a;--code:#262a2f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--acc)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+header.hero{padding:56px 0 32px}
+h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.1;margin:0 0 12px}
+.lead{font-size:1.15rem;color:var(--mut);max-width:42rem;margin:0 0 24px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-block;padding:10px 18px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);text-decoration:none;font:inherit;cursor:pointer}
+.btn.primary{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+.btn:focus-visible,.tree button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+section{padding:32px 0}
+h2{font-size:1.6rem;margin:0 0 8px}
+.sub{color:var(--mut);margin:0 0 20px;max-width:46rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px}
+.card h3{margin:0 0 6px;font-size:1.05rem}
+.card p{margin:0;color:var(--mut);font-size:.95rem}
+.demo{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--bd)}
+.bar span{color:var(--mut);font-size:.9rem;margin-right:auto}
+.bar .btn{padding:6px 12px;font-size:.9rem}
+iframe{display:block;width:100%;height:78vh;min-height:560px;border:0;background:#fff}
+.struct{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:14px}
+@media (max-width:720px){.struct{grid-template-columns:1fr}}
+.tree{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+.tree div{padding-left:14px;color:var(--mut)}
+.tree .root{padding-left:0}
+.tree button{all:unset;cursor:pointer;color:var(--fg);padding:0 4px;border-radius:4px}
+.tree button:hover{background:var(--code)}
+.tree button[aria-current=true]{background:var(--acc);color:var(--accfg)}
+.file{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.file h4{margin:0;padding:8px 14px;border-bottom:1px solid var(--bd);font:600 .85rem ui-monospace,Menlo,monospace;color:var(--mut)}
+.file pre{margin:0;padding:14px;overflow:auto;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.file p{margin:0;padding:10px 14px;border-top:1px solid var(--bd);color:var(--mut);font-size:.92rem}
+ol.steps{padding-left:1.2rem;margin:0}ol.steps li{margin:6px 0}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+footer{padding:32px 0 56px;color:var(--mut);font-size:.9rem;border-top:1px solid var(--bd);margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <h1>Productivity Hub</h1>
+  <p class="lead">Projects, tasks, due dates and notes in one file you own. Notes link to projects and get tagged automatically, and everything imports and exports as plain Markdown.</p>
+  <div class="btns">
+    <a class="btn primary" href="#demo">Try the live demo</a>
+    <a class="btn" href="#structure">See the file structure</a>
+    <a class="btn" href="Productivity-Hub.html">Open full screen</a>
+    <a class="btn" href="https://github.com/adambeltz2/tiddlywiki-productivity-hub">Use the template</a>
+  </div>
+</header>
+
+<section id="highlights">
+  <h2>Highlights</h2>
+  <p class="sub">Everything is custom code in one HTML file. No plugins to break, no account, nothing to install.</p>
+  <div class="grid">
+    <div class="card"><h3>Projects that tag themselves</h3><p>Create a project, then link it from a note or pick it on a task. Related notes and tasks are tagged for you, and renaming a note updates every link to it.</p></div>
+    <div class="card"><h3>Tasks with due dates</h3><p>Home, Task Board with drag and drop, Agenda, a month Calendar, repeating tasks and a focus star.</p></div>
+    <div class="card"><h3>Search that finds it</h3><p>One box across tasks, notes and projects, with filters for type, project, status, priority and due date, plus saved searches.</p></div>
+    <div class="card"><h3>Markdown in and out</h3><p>Download one <code>.md</code> file, or a vault <code>.zip</code> with one file per item. Import files, a whole folder, or pasted text.</p></div>
+    <div class="card"><h3>Works with tendfile and Obsidian</h3><p>Front matter and inline task syntax (<code>due:</code>, <code>@person</code>, <code>#tag</code>, <code>(A)</code>) are read and written in the same form.</p></div>
+    <div class="card"><h3>Yours to keep</h3><p>Run it as a single file in TiddlyDesktop, or on a TiddlyWiki server. Back up any time as Markdown.</p></div>
+  </div>
+</section>
+
+<section id="demo">
+  <h2>Live demo</h2>
+  <p class="sub">This is the real app, running in your browser. Click <b>Fill with sample data</b>, then explore the board, calendar, search and Import and Export. Changes are not saved: they live in this tab only, so refreshing clears them.</p>
+  <div class="demo">
+    <div class="bar">
+      <span>Demo only. Do not enter real data.</span>
+      <button class="btn primary" id="sample" type="button">Fill with sample data</button>
+      <a class="btn" href="Productivity-Hub.html">Open full screen</a>
+    </div>
+    <iframe id="app" src="Productivity-Hub.html" title="Productivity Hub demo" loading="lazy"></iframe>
+  </div>
+</section>
+
+<section id="structure">
+  <h2>The full structure</h2>
+  <p class="sub">Import and Export, then <b>Download vault (.zip)</b>, gives you this folder. Click a file to see what is inside it. Every file is plain Markdown with a small block of front matter on top.</p>
+  <div class="struct">
+    <div class="tree" id="tree" role="tree" aria-label="Vault folder"></div>
+    <div class="file"><h4 id="fname"></h4><pre id="fbody"></pre><p id="fnote"></p></div>
+  </div>
+</section>
+
+<section id="start">
+  <h2>Use it for real</h2>
+  <ol class="steps">
+    <li>On the <a href="https://github.com/adambeltz2/tiddlywiki-productivity-hub">GitHub repo</a>, click <b>Use this template</b> and choose <b>Private</b>.</li>
+    <li>Download <code>Productivity-Hub.html</code> from your new repo and open it in the free TiddlyDesktop app so it saves as you go. A server install is in the Setup Guide.</li>
+    <li>Click <b>＋ New project</b>. Back up any time with <b>Import and Export</b>.</li>
+  </ol>
+</section>
+
+<footer>
+  <a href="https://github.com/adambeltz2/tiddlywiki-productivity-hub">Source and README</a> ·
+  <a href="https://github.com/adambeltz2/tiddlywiki-productivity-hub/blob/main/SETUP-GUIDE.md">Setup Guide</a> ·
+  <a href="Productivity-Hub.html">Open the app</a>
+</footer>
+</div>
+
+<script>
+(function(){
+var FILES=[
+{p:"projects/website-launch/index.md",n:"The project. Its tasks and notes live in the same folder.",t:"---\ntitle: Website launch\ntype: project\nactive: true\nstatus: active\ntags: [launch]\n---\n\n# Website launch\n\n## Goal\nRelaunch the marketing site before the end of the quarter.\n\n- [[Kickoff call]]\n- [[Pricing research|Pricing notes]]"},
+{p:"projects/website-launch/tasks/Draft homepage copy.md",n:"A task is its own file. status is todo, doing, waiting or done; priority is A, B or C.",t:"---\ntitle: Draft homepage copy\ntype: task\nproject: Website launch\nstatus: doing\npriority: A\ndue: 2026-12-18\ncreated: 2026-12-10\npeople: [dana]\ntags: [launch]\n---\n\n# Draft homepage copy\n\nKeep it under 120 words. See [[Pricing research]]."},
+{p:"projects/website-launch/tasks/Send newsletter.md",n:"Repeating tasks keep their rule in front matter.",t:"---\ntitle: Send newsletter\ntype: task\nproject: Website launch\nstatus: todo\npriority: C\ndue: 2026-12-23\nrepeat: weekly\n---\n\n# Send newsletter"},
+{p:"projects/website-launch/Kickoff call.md",n:"A note. It joins the project through the project field, or by linking to it.",t:"---\ntitle: Kickoff call\ntype: note\nproject: Website launch\npeople: [dana, sam]\ntags: [meeting]\n---\n\n# Kickoff call\n\n## Decisions\n- Launch date is **Dec 8**\n\n## Action items\n- [ ] Send logo files @dana due:2026-12-20 #launch\n- [x] Share staging link\n\nSee also [[Pricing research]]."},
+{p:"projects/website-launch/Pricing research.md",n:"Notes link to each other with [[double brackets]]. Rename one and the links update.",t:"---\ntitle: Pricing research\ntype: note\nproject: Website launch\ntags: [pricing]\n---\n\n# Pricing research\n\nCompetitors charge $12 to $29 per seat. Anchor on the middle tier."},
+{p:"tasks/Call the dentist.md",n:"A task with no project sits in tasks/ and shows up under Inbox.",t:"---\ntitle: Call the dentist\ntype: task\nstatus: todo\npriority: B\ndue: 2026-12-19\n---\n\n# Call the dentist"},
+{p:"notes/Brand ideas.md",n:"A note with no project. Pinned notes keep pinned: yes.",t:"---\ntitle: Brand ideas\ntype: note\npinned: yes\n---\n\n# Brand ideas\n\n- Calm, confident, plain English\n- Keep the logo simple"}
+];
+var tree=document.getElementById("tree"),fname=document.getElementById("fname"),fbody=document.getElementById("fbody"),fnote=document.getElementById("fnote");
+function indent(n){var d=document.createElement("div");d.style.paddingLeft=(n?n*14:0)+"px";return d;}
+var lines=[["projects/",0],["website-launch/",1],["index.md",2,0],["Kickoff call.md",2,3],["Pricing research.md",2,4],["tasks/",2],["Draft homepage copy.md",3,1],["Send newsletter.md",3,2],["tasks/",0],["Call the dentist.md",1,5],["notes/",0],["Brand ideas.md",1,6]];
+var btns=[];
+lines.forEach(function(l){
+  var d=indent(l[1]);d.className=l[1]?"":"root";
+  if(l[2]===undefined){d.textContent=l[0];}
+  else{var b=document.createElement("button");b.type="button";b.textContent=l[0];b.addEventListener("click",function(){show(l[2]);});d.appendChild(b);btns[l[2]]=b;}
+  tree.appendChild(d);
+});
+function show(i){
+  btns.forEach(function(b,j){b.setAttribute("aria-current",j===i?"true":"false");});
+  fname.textContent=FILES[i].p;fbody.textContent=FILES[i].t;fnote.textContent=FILES[i].n;
+}
+show(1);
+document.getElementById("sample").addEventListener("click",function(){
+  var f=document.getElementById("app");
+  try{
+    var doc=f.contentDocument,b=Array.prototype.filter.call(doc.querySelectorAll("button"),function(x){return /Load a sample project/.test(x.textContent);})[0];
+    if(!b){ var h=doc.querySelector(".prod-navlinks a"); if(h) h.click(); b=Array.prototype.filter.call(doc.querySelectorAll("button"),function(x){return /Load a sample project/.test(x.textContent);})[0]; }
+    if(b) b.click(); else this.textContent="Sample data is already loaded";
+  }catch(e){ this.textContent="Use the sample button inside the demo"; }
+});
+})();
+</script>
+</body>
+</html>

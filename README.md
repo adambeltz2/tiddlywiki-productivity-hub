@@ -41,7 +41,7 @@ Markdown import and export is compatible with [tendfile](https://github.com/adam
 | Path | What |
 |---|---|
 | `Productivity-Hub.html` | The built template. Start from a copy of this file. |
-| `index.html` | Redirects the GitHub Pages demo URL to the template. |
+| `index.html` | The demo website: highlights, the live app, and the vault folder structure. |
 | `source/` | The wiki as a TiddlyWiki folder (`tiddlers/*.tid`, `*.js`). Edit here. |
 | `tests/` | Unit tests for the Markdown converter and the rename relinker. |
 | `SETUP-GUIDE.md` | Local vs server, new vs existing data. |
