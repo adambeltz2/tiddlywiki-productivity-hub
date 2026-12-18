@@ -73,4 +73,16 @@ t("export priority is a letter",()=>assert(/priority: A\n/.test(out)&&/people: \
 t("export project has active",()=>assert(/active: true/.test(md.renderDoc({title:"P",kind:"project",tags:[],fields:{status:"active"},body:""}))));
 const zip=require("../source/tiddlers/zip.js"), zb=zip.zip([{path:"a/é.md",text:"hi 📅"}]);
 t("zip signature",()=>assert(zb[0]===0x50&&zb[1]===0x4b&&zb.length>40));
+
+/* ---- lossless front matter ---- */
+const src2="---\ntitle: K\ntype: meeting\ndate: 2026-11-17\naliases: [Kick, \"K call\"]\nsortOrder: 3\nproject: [site, kitchen]\ndue: next friday\ncustom:\n  nested: yes\n  list:\n    - a\n    - b\n---\nBody";
+const px=md.parseDoc(src2,"k.md"), rx=md.renderDoc({extra:px.extra,title:px.title,kind:px.kind,tags:px.tags,fields:px.fields,body:px.body});
+t("unknown keys kept",()=>assert(/aliases: \[Kick, "K call"\]/.test(rx)&&/sortOrder: 3/.test(rx)&&/date: 2026-11-17/.test(rx)));
+t("nested yaml kept",()=>assert(/custom:\n  nested: yes\n  list:\n    - a\n    - b/.test(rx)));
+t("custom type kept",()=>assert(/\ntype: meeting\n/.test(rx)&&!/type: note/.test(rx)));
+t("rejected value kept",()=>assert(/due: next friday/.test(rx)));
+t("project list kept",()=>assert(/project: \[site, kitchen\]/.test(rx)&&!/\nproject: site\n/.test(rx)));
+t("round trip stable",()=>assert.strictEqual(md.parseDoc(rx,"k.md").extra,px.extra));
+const ed=md.renderDoc({extra:px.extra,title:"K",kind:"note",tags:[],fields:{project:"other"},body:""});
+t("edited project wins",()=>assert(/project: other/.test(ed)&&!/kitchen/.test(ed)));
 console.log(n,"passed");

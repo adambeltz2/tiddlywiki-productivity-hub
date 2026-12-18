@@ -30,7 +30,8 @@ function docFor(t){
 	var k=kindOf(t), f=t.fields, fields={}, skip=["Task","Note","Project",f.project];
 	["project","status","priority","due","start","repeat","focus","pinned","completed","color","people"].forEach(function(n){ if(f[n]) fields[n]=f[n]; });
 	if(f.created) fields.created=isoOf(f.created);
-	return MD.renderDoc({title:f.title,kind:k,tags:(f.tags||[]).filter(function(x){ return skip.indexOf(x)<0; }),fields:fields,body:f.text||""});
+	var extra=""; try{ extra=f["md-extra"]?JSON.parse(f["md-extra"]):""; }catch(e){}
+	return MD.renderDoc({extra:extra,title:f.title,kind:k,tags:(f.tags||[]).filter(function(x){ return skip.indexOf(x)<0; }),fields:fields,body:f.text||""});
 }
 function collect(scope,o){
 	var titles=[];
@@ -138,6 +139,7 @@ function importDocs(files,o){
 		if(project&&d.kind!=="project"&&tags.indexOf(project)<0) tags.push(project);
 		fields.tags=tags;
 		Object.keys(d.fields).forEach(function(k){ if(k==="created") return; fields[k]=d.fields[k]; });
+		if(d.extra) fields["md-extra"]=JSON.stringify(d.extra);
 		if(project&&d.kind!=="project") fields.project=project; else if(d.kind==="project") delete fields.project;
 		if(d.kind==="task"){ if(!fields.status) fields.status="todo"; if(!fields.priority) fields.priority="2"; if(fields.status==="done"&&!fields.completed) fields.completed=isoNow(); }
 		if(d.kind==="project"){ if(!fields.status) fields.status="active"; if(!fields.color){ var n=0; wiki.each(function(x){ if((x.fields.tags||[]).indexOf("Project")>=0) n++; }); fields.color=PALETTE[n%PALETTE.length]; } }

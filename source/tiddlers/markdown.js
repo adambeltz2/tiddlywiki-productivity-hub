@@ -93,7 +93,7 @@ function inlineToWiki(s){
 	s=s.replace(/<u>(.*?)<\/u>/g,"__$1__").replace(/<sup>(.*?)<\/sup>/g,"^^$1^^").replace(/<sub>(.*?)<\/sub>/g,",,$1,,");
 	return restore(s,store);
 }
-var SEP=/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+var SEP=/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 function mdRow(l){ return l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(c){ return c.trim(); }); }
 function mdToWiki(md){
 	var lines=norm(md).split("\n"), out=[], inCode=false, stack=[], after=false, i, l, m;
@@ -149,9 +149,13 @@ function scalar(v){
 function parseFrontMatter(text){
 	text=norm(text);
 	var m=/^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(text);
-	if(!m) return {meta:{},body:text,hasFM:false};
-	var meta={}, key=null;
+	if(!m) return {meta:{},body:text,hasFM:false,raw:{},order:[]};
+	var meta={}, key=null, raw={}, order=[];
 	m[1].split("\n").forEach(function(line){
+		var rk=/^([A-Za-z0-9_.-]+):/.exec(line);
+		if(rk){ key=rk[1].toLowerCase(); raw[key]=[line]; order.push(key); }
+		else if(key) raw[key].push(line);
+		else { raw[""]=(raw[""]||[]).concat(line); if(order.indexOf("")<0) order.push(""); }
 		var kv=/^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(line), li=/^\s+-\s+(.*)$/.exec(line);
 		if(kv){
 			key=kv[1].toLowerCase(); var v=kv[2];
@@ -163,12 +167,14 @@ function parseFrontMatter(text){
 			meta[key].push(scalar(li[1]));
 		}
 	});
-	return {meta:meta,body:text.slice(m[0].length),hasFM:true};
+	var rawBlocks={}; order.forEach(function(k){ rawBlocks[k]=raw[k].join("\n").replace(/\s+$/,""); });
+	return {meta:meta,body:text.slice(m[0].length),hasFM:true,raw:rawBlocks,order:order};
 }
 function yamlVal(v){
 	v=String(v);
 	return (v==="" || /^[\s\-?:,\[\]{}#&*!|>'"%@`]|[:#]\s|\s$|\n/.test(v) || /:$/.test(v)) ? JSON.stringify(v) : v;
 }
+function scalarOf(v){ return scalar(v); }
 function renderFrontMatter(meta,order){
 	var keys=(order||[]).filter(function(k){ return meta[k]!=null && meta[k]!=="" && !(Array.isArray(meta[k])&&!meta[k].length); });
 	var lines=["---"];
@@ -191,7 +197,28 @@ function renderDoc(d){
 	if(meta.people) meta.people=String(meta.people).split(/\s*,\s*/).filter(Boolean);
 	if(d.kind==="project" && meta.status) meta.active=(meta.status==="archived"||meta.status==="done")?"false":"true";
 	var body=wikiToMd(d.body||"").replace(/^\n+|\s+$/g,"");
-	return renderFrontMatter(meta,FM_ORDER)+"\n\n# "+d.title+"\n"+(body?"\n"+body+"\n":"");
+	var fmText=renderFrontMatter(meta,FM_ORDER);
+	if(d.extra){
+		var have={}; Object.keys(meta).forEach(function(k){ if(meta[k]!=null&&meta[k]!==""&&!(Array.isArray(meta[k])&&!meta[k].length)) have[k]=1; });
+		var lines=String(d.extra).split("\n"), blocks=[], cur=null;
+		lines.forEach(function(line){ var rk=/^([A-Za-z0-9_.-]+):/.exec(line); if(rk){ cur={k:rk[1].toLowerCase(),l:[line]}; blocks.push(cur); } else if(cur) cur.l.push(line); else blocks.push({k:"",l:[line]}); });
+		var drop={}, kept=[];
+		blocks.forEach(function(b){
+			if(b.k==="type"){ drop.type=1; kept.push(b); return; }
+			if(b.k==="project"){                       /* several projects: keep the list while the first is unchanged */
+				var m=/\[\s*([^,\]]+)/.exec(b.l[0]); var first=m&&scalarOf(m[1]);
+				if(first && first===meta.project){ drop.project=1; kept.push(b); return; } else return;
+			}
+			if(have[b.k] && b.k!=="project") return;
+			kept.push(b);
+		});
+		if(drop.type||drop.project){
+			var keys=Object.keys(drop); keys.forEach(function(k){ fmText=fmText.replace(new RegExp("\\n"+k+": [^\\n]*(?=\\n)"),""); });
+		}
+		var out=[]; kept.forEach(function(b){ out=out.concat(b.l); });
+		if(out.length) fmText=fmText.replace(/\n---$/,"\n"+out.join("\n")+"\n---");
+	}
+	return fmText+"\n\n# "+d.title+"\n"+(body?"\n"+body+"\n":"");
 }
 function splitBundle(text){
 	return norm(text).split(/\n*<!--\s*prod:next\s*-->\n*/).filter(function(x){ return x.trim()!==""; });
@@ -263,7 +290,8 @@ function parseDoc(text,filename,opts){
 	var kind=String(meta.type||"").toLowerCase();
 	if(kind!=="task" && kind!=="note" && kind!=="project"){
 		var isProj=meta.active!==undefined || meta.sortorder!==undefined;
-		kind=isProj?"project":(meta.due||meta.status||meta.priority||meta.repeat)?"task":"note";
+		if(kind) kind="note";          /* an explicit custom type (meeting, journal, person...) is a note; the type itself is kept */
+		else kind=isProj?"project":(meta.due||meta.status||meta.priority||meta.repeat)?"task":"note";
 	}
 	var tags=Array.isArray(meta.tags)?meta.tags:(meta.tags?String(meta.tags).split(/[,\s]+/):[]);
 	var fields={};
@@ -289,7 +317,18 @@ function parseDoc(text,filename,opts){
 		if(sm[fields.status]) fields.status=sm[fields.status];
 		if(["todo","doing","waiting","done","active","on-hold","archived"].indexOf(fields.status)<0) delete fields.status;
 	}
-	return {kind:kind,title:(title||"").trim(),tags:tags,fields:fields,body:mdToWiki(md).replace(/\s+$/,""),tasks:tasks};
+	/* Keep everything we do not model, verbatim, so export writes it back unchanged. */
+	var HANDLED={title:1,tags:1,project:1,status:1,priority:1,due:1,repeat:1,focus:1,pinned:1,completed:1,color:1,created:1,start:1,people:1};
+	var extra=[];
+	(fm.order||[]).forEach(function(k){
+		var keep=!HANDLED[k] && k!=="type";
+		if(k==="type") keep=["task","note","project"].indexOf(String(meta.type).toLowerCase())<0;       /* meeting, journal, person... */
+		else if(HANDLED[k] && k!=="title" && k!=="tags") keep=!fields[k] && !(k==="people") && meta[k]!=null && !(Array.isArray(meta[k])&&!meta[k].length) && meta[k]!=="";   /* value we rejected */
+		if(k==="project" && meta.project!=null && fields.project!==undefined && Array.isArray(meta.project) && meta.project.length>1) keep=true;   /* extra projects */
+		if(k==="people") keep=false;
+		if(keep && fm.raw[k]) extra.push(fm.raw[k]);
+	});
+	return {kind:kind,extra:extra.join("\n"),title:(title||"").trim(),tags:tags,fields:fields,body:mdToWiki(md).replace(/\s+$/,""),tasks:tasks};
 }
 
 var api={
